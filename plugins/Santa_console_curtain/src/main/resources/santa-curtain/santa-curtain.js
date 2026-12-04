@@ -12,7 +12,8 @@
  *   2. "popup" – a console link / window.open() from this page → curtain injected into the popup
  *   3. "embed" – a console widget appears inside this page    → curtain over that widget
  *
- * Devtools helper:  SantaCurtain.show()   (replay on the current page)
+ * Devtools helpers:  SantaCurtain.show()   (replay on the current page)
+ *                    SantaCurtain.info()   (what the plugin sees on this page)
  */
 (function (win) {
   'use strict';
@@ -122,32 +123,49 @@
 
     var view = doc.defaultView || win;
     var reduceMotion = !!(view.matchMedia && view.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var seconds = Math.min(Math.max(Number(CFG.showSeconds) || 12, 4), 40);
+    var K = seconds / 12;                       // timeline below is designed for 12 s
 
-    // ---- stage geometry -------------------------------------------------------------------
-    var stageCss = { overflow: 'hidden', zIndex: String(Z), cursor: 'pointer', pointerEvents: 'auto',
-                     fontFamily: 'Georgia, "Times New Roman", serif', userSelect: 'none', contain: 'layout paint' };
-    var W, H;
+    // ---- where does the stage live? (a <dialog> / fullscreen element sits in the top layer) ----
+    var container = doc.body;
     if (host) {
-      var r = host.getBoundingClientRect();
-      W = Math.max(r.width, 200); H = Math.max(r.height, 120);
-      stageCss.position = 'absolute';
-      stageCss.left = (r.left + (view.scrollX || 0)) + 'px';
-      stageCss.top = (r.top + (view.scrollY || 0)) + 'px';
-      stageCss.width = W + 'px';
-      stageCss.height = H + 'px';
-    } else {
-      W = view.innerWidth || root.clientWidth; H = view.innerHeight || root.clientHeight;
-      stageCss.position = 'fixed';
-      stageCss.left = '0'; stageCss.top = '0'; stageCss.width = '100vw'; stageCss.height = '100vh';
+      container = (host.closest && host.closest('dialog[open]')) || doc.fullscreenElement || doc.body;
+    } else if (doc.fullscreenElement) {
+      container = doc.fullscreenElement;
     }
-    log('raising curtain', { reason: reason, url: doc.location && doc.location.href, w: W, h: H });
 
+    var stageCss = { overflow: 'hidden', zIndex: String(Z), cursor: 'pointer', pointerEvents: 'auto',
+      fontFamily: 'Georgia, "Times New Roman", serif', userSelect: 'none', margin: '0', padding: '0',
+      boxSizing: 'border-box', border: '0', display: 'block', lineHeight: 'normal', textTransform: 'none' };
+    if (host) {
+      stageCss.position = 'absolute';
+    } else {
+      stageCss.position = 'fixed';
+      stageCss.left = '0'; stageCss.top = '0'; stageCss.width = '100%'; stageCss.height = '100%';
+    }
     var stage = el(doc, 'div', stageCss);
     stage.setAttribute('role', 'presentation');
     stage.setAttribute('aria-label', 'Santa is opening the curtain');
     stage.dataset.santaCurtainStage = '1';
 
-    // ---- curtains -------------------------------------------------------------------------
+    function placeOverHost() {
+      if (!host) { return; }
+      var r = host.getBoundingClientRect();
+      var cx = 0, cy = 0;
+      if (container === doc.body) {
+        cx = view.scrollX || 0; cy = view.scrollY || 0;
+      } else {
+        var cr = container.getBoundingClientRect();
+        cx = container.scrollLeft - cr.left; cy = container.scrollTop - cr.top;
+      }
+      stage.style.left = (r.left + cx) + 'px';
+      stage.style.top = (r.top + cy) + 'px';
+      stage.style.width = Math.max(r.width, 200) + 'px';
+      stage.style.height = Math.max(r.height, 120) + 'px';
+    }
+    placeOverHost();
+
+    // ---- the closed curtain goes up immediately ------------------------------------------------
     function curtain(side) {
       var c = el(doc, 'div', {
         position: 'absolute', top: '0', height: '100%', width: '50.5%', background: VELVET,
@@ -155,21 +173,17 @@
         boxShadow: side === 'left' ? 'inset -18px 0 30px rgba(0,0,0,.45)' : 'inset 18px 0 30px rgba(0,0,0,.45)'
       }, stage);
       c.style[side] = '0';
-      // gold fringe
       el(doc, 'div', { position: 'absolute', left: '0', right: '0', bottom: '0', height: '14px',
         background: 'repeating-linear-gradient(90deg, #f5c542 0 3px, #a87a06 3px 6px)' }, c);
-      // tie-back cord
-      el(doc, 'div', { position: 'absolute', top: '58%', height: '7px', width: '100%',
-        background: 'linear-gradient(#ffe08a, #b8860b)', opacity: '0', borderRadius: '4px' }, c).className = 'sc-tie';
-      return c;
+      var tie = el(doc, 'div', { position: 'absolute', top: '58%', height: '7px', width: '100%',
+        background: 'linear-gradient(#ffe08a, #b8860b)', opacity: '0', borderRadius: '4px' }, c);
+      return { c: c, tie: tie };
     }
     var left = curtain('left');
     var right = curtain('right');
 
-    // ---- valance (top pelmet) with "NOW SHOWING" sign ---------------------------------------
-    var valH = Math.max(Math.round(H * 0.12), 46);
     var valance = el(doc, 'div', {
-      position: 'absolute', left: '0', top: '0', width: '100%', height: valH + 'px',
+      position: 'absolute', left: '0', top: '0', width: '100%', height: '12%', minHeight: '46px',
       background: 'linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,0) 40%),' + VELVET_FOLDS,
       boxShadow: '0 6px 18px rgba(0,0,0,.5)', display: 'flex', flexDirection: 'column',
       alignItems: 'center', justifyContent: 'center', color: '#ffd864', textAlign: 'center'
@@ -177,74 +191,20 @@
     el(doc, 'div', { position: 'absolute', left: '0', right: '0', bottom: '-15px', height: '16px',
       background: 'radial-gradient(circle at 15px 0, #8c0016 10px, #f5c542 11px, #f5c542 13px, rgba(0,0,0,0) 14px) 0 0 / 30px 16px repeat-x'
     }, valance);
-    var sign = el(doc, 'div', { fontSize: Math.max(11, Math.round(valH * 0.22)) + 'px', letterSpacing: '0.35em',
-      fontWeight: 'bold', textShadow: '0 2px 0 #5a0010' }, valance);
+    var sign = el(doc, 'div', { fontSize: '20px', letterSpacing: '0.35em', fontWeight: 'bold',
+      textShadow: '0 2px 0 #5a0010' }, valance);
     sign.textContent = '★ NOW SHOWING ★';
-    var title = el(doc, 'div', { fontSize: Math.max(10, Math.round(valH * 0.2)) + 'px', fontStyle: 'italic',
-      maxWidth: '90%', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis',
-      color: '#fff3c4', textShadow: '0 2px 0 #5a0010' }, valance);
+    var title = el(doc, 'div', { fontSize: '16px', fontStyle: 'italic', maxWidth: '90%', overflow: 'hidden',
+      whiteSpace: 'nowrap', textOverflow: 'ellipsis', color: '#fff3c4', textShadow: '0 2px 0 #5a0010' }, valance);
     title.textContent = (doc.title && doc.title.trim()) ? doc.title.trim().slice(0, 80) : 'Your VM Console';
 
-    // ---- spotlight on the floor ---------------------------------------------------------------
-    var spot = el(doc, 'div', { position: 'absolute', left: '50%', bottom: '0', width: '60%', height: '30%',
-      transform: 'translateX(-50%)', opacity: '0', pointerEvents: 'none',
-      background: 'radial-gradient(ellipse at 50% 85%, rgba(255,240,180,.45), rgba(255,240,180,0) 65%)' }, stage);
-
-    // ---- snow ---------------------------------------------------------------------------------
-    var snow = el(doc, 'div', { position: 'absolute', inset: '0', left: '0', top: '0', width: '100%', height: '100%',
-      pointerEvents: 'none' }, stage);
-    var flakes = reduceMotion ? 0 : Math.min(48, Math.round(W / 30));
-    for (var i = 0; i < flakes; i++) {
-      var s = rnd(3, 8);
-      var f = el(doc, 'div', { position: 'absolute', top: '0', left: rnd(0, 100) + '%', width: s + 'px', height: s + 'px',
-        borderRadius: '50%', background: '#fff', opacity: String(rnd(0.5, 0.95)), boxShadow: '0 0 4px rgba(255,255,255,.8)' }, snow);
-      var drift = rnd(-40, 40);
-      f.animate([
-        { transform: 'translate(0px,' + (-20) + 'px)' },
-        { transform: 'translate(' + drift + 'px,' + (H + 20) + 'px)' }
-      ], { duration: rnd(3500, 8000), delay: -rnd(0, 8000), iterations: Infinity, easing: 'linear' });
-    }
-
-    // ---- Santa --------------------------------------------------------------------------------
-    var sh = Math.round(Math.min(Math.max(H * 0.42, 110), 340));
-    var sw = Math.round(sh * 120 / 160);
-    var floor = Math.round(H * 0.03);
-    var targetX = Math.round(W / 2 - sw * 0.55);
-    var santaTop = H - floor - sh;
-
-    var rope = el(doc, 'div', { position: 'absolute', top: '0', width: Math.max(3, Math.round(sw / 40)) + 'px',
-      left: Math.round(targetX + sw * HAND_X - 2) + 'px', height: Math.round(santaTop + sh * HAND_Y) + 'px',
-      background: 'repeating-linear-gradient(45deg, #f5c542 0 4px, #a87a06 4px 8px)', opacity: '0',
-      boxShadow: '1px 0 2px rgba(0,0,0,.4)' }, stage);
-
-    var santa = el(doc, 'div', { position: 'absolute', left: '0', bottom: floor + 'px', width: sw + 'px', height: sh + 'px',
-      transform: 'translateX(' + (-sw - 40) + 'px)', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.35))' }, stage);
-    var bob = el(doc, 'div', { width: '100%', height: '100%' }, santa);
-    bob.innerHTML = SANTA_SVG;
-
-    var legL = bob.querySelector('.sc-leg-l'), legR = bob.querySelector('.sc-leg-r'), armR = bob.querySelector('.sc-arm-r');
-    [[legL, '44px 120px'], [legR, '66px 120px'], [armR, '75px 80px']].forEach(function (p) {
-      if (p[0]) { p[0].style.transformBox = 'view-box'; p[0].style.transformOrigin = p[1]; }
-    });
-
-    var bubble = el(doc, 'div', { position: 'absolute', left: Math.round(targetX - sw * 0.55) + 'px',
-      top: Math.round(santaTop - sh * 0.02) + 'px', background: '#fff', color: '#b3001b', fontWeight: 'bold',
-      fontSize: Math.max(13, Math.round(sh * 0.09)) + 'px', padding: '0.35em 0.8em', borderRadius: '1em',
-      boxShadow: '0 4px 12px rgba(0,0,0,.35)', transform: 'scale(0)', transformOrigin: 'bottom right',
-      whiteSpace: 'nowrap', fontFamily: 'Georgia, "Times New Roman", serif' }, stage);
-    bubble.textContent = 'Ho ho ho! 🎄';
-
     var hint = el(doc, 'div', { position: 'absolute', right: '12px', bottom: '18px', color: '#fff',
-      opacity: '0.7', fontSize: '12px', fontFamily: 'sans-serif', textShadow: '0 1px 2px #000' }, stage);
-    hint.textContent = 'click or press any key to skip';
+      opacity: '0.75', fontSize: '12px', fontFamily: 'sans-serif', textShadow: '0 1px 2px #000' }, stage);
+    hint.textContent = 'click or press Esc to skip';
 
-    doc.body.appendChild(stage);
-
-    // ---- timeline (all scheduled up-front so it finishes even if this script's window goes away)
-    var T = {
-      walk: 1700, grab: 1750, pull: 2150, open: 2250, openDur: 1700, wave: 4000, leave: 4700, fade: 5100, end: 5700
-    };
-    if (reduceMotion) { T = { walk: 0, grab: 0, pull: 0, open: 300, openDur: 600, wave: 0, leave: 0, fade: 900, end: 1300 }; }
+    container.appendChild(stage);
+    log('curtain closed, waiting for the page to be ready', { reason: reason, url: doc.location && doc.location.href,
+      container: container === doc.body ? 'body' : container.tagName, seconds: seconds });
 
     var anims = [];
     function A(node, frames, opts) {
@@ -257,58 +217,11 @@
       return a;
     }
 
-    if (!reduceMotion) {
-      // walk in
-      A(santa, [{ transform: 'translateX(' + (-sw - 40) + 'px)' }, { transform: 'translateX(' + targetX + 'px)' }],
-        { duration: T.walk, easing: 'cubic-bezier(.25,.8,.35,1)' });
-      A(bob, [{ transform: 'translateY(0)' }, { transform: 'translateY(-5%)' }, { transform: 'translateY(0)' }],
-        { duration: 340, iterations: Math.floor(T.walk / 340), fill: 'none' });
-      A(legL, [{ transform: 'rotate(14deg)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }],
-        { duration: 680, iterations: T.walk / 680, fill: 'none' });
-      A(legR, [{ transform: 'rotate(-14deg)' }, { transform: 'rotate(14deg)' }, { transform: 'rotate(-14deg)' }],
-        { duration: 680, iterations: T.walk / 680, fill: 'none' });
-      A(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: T.walk - 300 });
+    // last-resort fade, in case the show below never starts (it is cancelled when it does)
+    var lastResort = A(stage, [{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'hidden' }],
+      { duration: 800, delay: 30000 });
 
-      // grab the rope + "Ho ho ho!"
-      A(rope, [{ opacity: 0 }, { opacity: 1 }], { duration: 250, delay: T.grab });
-      A(bubble, [{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.7 }, { transform: 'scale(1)' }],
-        { duration: 380, delay: T.grab + 50, easing: 'ease-out' });
-
-      // pull (Santa squats, rope stretches)
-      var pullBy = Math.round(sh * 0.07);
-      var ropeH = Math.round(santaTop + sh * HAND_Y);
-      A(bob, [{ transform: 'translateY(0)' }, { transform: 'translateY(' + pullBy + 'px)' }, { transform: 'translateY(0)' }],
-        { duration: 650, delay: T.pull, easing: 'ease-in-out', fill: 'none' });
-      A(rope, [{ height: ropeH + 'px' }, { height: (ropeH + pullBy) + 'px' }, { height: ropeH + 'px' }],
-        { duration: 650, delay: T.pull, easing: 'ease-in-out', fill: 'none' });
-
-      // let go of the rope, wave, walk off
-      A(rope, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: T.wave - 200 });
-      A(bubble, [{ opacity: 1 }, { opacity: 0 }], { duration: 300, delay: T.wave + 300 });
-      A(armR, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-18deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(0deg)' }],
-        { duration: 450, delay: T.wave, iterations: 2, fill: 'none' });
-      A(santa, [{ transform: 'translateX(' + targetX + 'px)' }, { transform: 'translateX(' + (W + 40) + 'px)' }],
-        { duration: 1000, delay: T.leave, easing: 'ease-in' });
-    }
-
-    // curtains part (they gather towards the sides like real stage drapes)
-    A(left, [{ transform: 'translateX(0) scaleX(1)' }, { transform: 'translateX(-2%) scaleX(0.14)' }],
-      { duration: T.openDur, delay: T.open, easing: 'cubic-bezier(.6,0,.25,1)' });
-    A(right, [{ transform: 'translateX(0) scaleX(1)' }, { transform: 'translateX(2%) scaleX(0.14)' }],
-      { duration: T.openDur, delay: T.open, easing: 'cubic-bezier(.6,0,.25,1)' });
-    Array.prototype.forEach.call(stage.querySelectorAll('.sc-tie'), function (t) {
-      A(t, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: T.open + T.openDur - 200 });
-    });
-    A(hint, [{ opacity: 0.7 }, { opacity: 0 }], { duration: 300, delay: T.open });
-
-    // valance rises, whole stage fades and stops catching clicks.
-    A(valance, [{ transform: 'translateY(0)' }, { transform: 'translateY(-110%)' }],
-      { duration: 600, delay: T.fade, easing: 'ease-in' });
-    var fadeOut = A(stage, [{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'hidden' }],
-      { duration: 600, delay: T.fade, easing: 'ease-in' });
-
-    // ---- cleanup / skip ------------------------------------------------------------------------
-    var done = false;
+    var done = false, started = false;
     function cleanup() {
       if (done) { return; }
       done = true;
@@ -321,20 +234,192 @@
       if (done) { return; }
       log('skipped');
       anims.forEach(function (a) { try { a.pause(); } catch (e) { /* ignore */ } });
-      var quick = stage.animate([{ opacity: getComputedOpacity() }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
+      var from = 1;
+      try { from = Number(view.getComputedStyle(stage).opacity) || 1; } catch (e) { /* ignore */ }
+      var quick = stage.animate([{ opacity: from }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
       quick.onfinish = cleanup;
-      view.setTimeout(cleanup, 400);
+      view.setTimeout(cleanup, 500);
     }
-    function getComputedOpacity() {
-      try { return (view.getComputedStyle(stage).opacity) || 1; } catch (e) { return 1; }
-    }
-    function onKey() { skip(); }
-
+    // Only Esc skips: people often start typing into a console right away.
+    function onKey(e) { if (e.key === 'Escape' || e.key === 'Esc') { skip(); } }
     stage.addEventListener('click', skip);
     doc.addEventListener('keydown', onKey, true);
-    if (fadeOut) { fadeOut.onfinish = cleanup; }
-    view.setTimeout(cleanup, T.end + 1500);     // safety net
+    if (lastResort) { lastResort.onfinish = cleanup; }
+    view.setTimeout(cleanup, 32000);
+
+    // ---- wait until the page is loaded, visible and actually has a size -------------------------
+    var waitedSince = Date.now();
+    function ready() {
+      if (done || started) { return; }
+      var r = stage.getBoundingClientRect();
+      var loaded = doc.readyState === 'complete';
+      var visible = doc.visibilityState !== 'hidden';
+      var sized = r.width > 100 && r.height > 100;
+      if ((loaded && visible && sized) || (sized && Date.now() - waitedSince > 8000)) {
+        started = true;
+        view.setTimeout(function () { if (!done) { startShow(); } }, 350);
+        return;
+      }
+      view.setTimeout(ready, 150);
+    }
+    ready();
+
+    // ---- the show ------------------------------------------------------------------------------
+    function startShow() {
+      placeOverHost();
+      if (lastResort) { try { lastResort.cancel(); } catch (e) { /* ignore */ } }
+      var rect = stage.getBoundingClientRect();
+      var W = rect.width, H = rect.height;
+
+      // size the sign to the stage
+      var valH = Math.max(Math.round(H * 0.12), 46);
+      sign.style.fontSize = Math.max(11, Math.round(valH * 0.22)) + 'px';
+      title.style.fontSize = Math.max(10, Math.round(valH * 0.2)) + 'px';
+
+      var spot = el(doc, 'div', { position: 'absolute', left: '50%', bottom: '0', width: '60%', height: '30%',
+        transform: 'translateX(-50%)', opacity: '0', pointerEvents: 'none',
+        background: 'radial-gradient(ellipse at 50% 85%, rgba(255,240,180,.45), rgba(255,240,180,0) 65%)' }, stage);
+
+      var snow = el(doc, 'div', { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%',
+        pointerEvents: 'none' }, stage);
+      var flakes = reduceMotion ? 0 : Math.min(48, Math.round(W / 30));
+      for (var i = 0; i < flakes; i++) {
+        var s = rnd(3, 8);
+        var f = el(doc, 'div', { position: 'absolute', top: '0', left: rnd(0, 100) + '%', width: s + 'px', height: s + 'px',
+          borderRadius: '50%', background: '#fff', opacity: String(rnd(0.5, 0.95)), boxShadow: '0 0 4px rgba(255,255,255,.8)' }, snow);
+        var drift = rnd(-40, 40);
+        A(f, [{ transform: 'translate(0px,-20px)' }, { transform: 'translate(' + drift + 'px,' + (H + 20) + 'px)' }],
+          { duration: rnd(4000, 9000), delay: -rnd(0, 9000), iterations: Infinity, easing: 'linear', fill: 'none' });
+      }
+
+      // Santa: as big as the stage allows
+      var sh = Math.round(Math.min(Math.max(H * 0.45, 120), 380, H * 0.8));
+      var sw = Math.round(sh * 120 / 160);
+      var floor = Math.round(H * 0.03);
+      var targetX = Math.round(W / 2 - sw * 0.55);
+      var santaTop = H - floor - sh;
+      var ropeH = Math.max(0, Math.round(santaTop + sh * HAND_Y));
+
+      var rope = el(doc, 'div', { position: 'absolute', top: '0', width: Math.max(3, Math.round(sw / 40)) + 'px',
+        left: Math.round(targetX + sw * HAND_X - 2) + 'px', height: ropeH + 'px',
+        background: 'repeating-linear-gradient(45deg, #f5c542 0 4px, #a87a06 4px 8px)', opacity: '0',
+        boxShadow: '1px 0 2px rgba(0,0,0,.4)' }, stage);
+
+      var santa = el(doc, 'div', { position: 'absolute', left: '0', top: santaTop + 'px', width: sw + 'px', height: sh + 'px',
+        transform: 'translateX(' + (-sw - 40) + 'px)', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.35))',
+        overflow: 'visible', opacity: '1', visibility: 'visible' }, stage);
+      var bob = el(doc, 'div', { width: '100%', height: '100%', overflow: 'visible' }, santa);
+      bob.innerHTML = SANTA_SVG;
+      armourSvg(bob.querySelector('svg'));
+
+      var legL = bob.querySelector('.sc-leg-l'), legR = bob.querySelector('.sc-leg-r'), armR = bob.querySelector('.sc-arm-r');
+      [[legL, '44px 120px'], [legR, '66px 120px'], [armR, '75px 80px']].forEach(function (p) {
+        if (p[0]) { p[0].style.transformBox = 'view-box'; p[0].style.transformOrigin = p[1]; }
+      });
+
+      var bubble = el(doc, 'div', { position: 'absolute', left: Math.max(4, Math.round(targetX - sw * 0.6)) + 'px',
+        top: Math.max(4, Math.round(santaTop - sh * 0.04)) + 'px', background: '#fff', color: '#b3001b', fontWeight: 'bold',
+        fontSize: Math.max(14, Math.round(sh * 0.09)) + 'px', padding: '0.35em 0.8em', borderRadius: '1em',
+        boxShadow: '0 4px 12px rgba(0,0,0,.35)', transform: 'scale(0)', transformOrigin: 'bottom right',
+        whiteSpace: 'nowrap', fontFamily: 'Georgia, "Times New Roman", serif' }, stage);
+      bubble.textContent = 'Ho ho ho! 🎄';
+
+      log('show starts', { stage: Math.round(W) + 'x' + Math.round(H), santa: sw + 'x' + sh, santaX: targetX, santaTop: santaTop });
+
+      // timeline in ms for a 12 s show; everything is scaled by K
+      var T = {
+        enter: 700, walk: 3300, grab: 4200, hoho: 4400, tug1: 5200, tug2: 6100, open: 5500, openDur: 3200,
+        wave: 9000, leave: 10000, leaveDur: 1600, fade: 11300, fadeDur: 700
+      };
+      for (var k in T) { if (Object.prototype.hasOwnProperty.call(T, k)) { T[k] = Math.round(T[k] * K); } }
+      if (reduceMotion) { T = { open: 400, openDur: 800, fade: 1500, fadeDur: 500 }; }
+
+      if (!reduceMotion) {
+        // walk in
+        A(santa, [{ transform: 'translateX(' + (-sw - 40) + 'px)' }, { transform: 'translateX(' + targetX + 'px)' }],
+          { duration: T.walk, delay: T.enter, easing: 'cubic-bezier(.3,.7,.4,1)' });
+        var step = 520 * K;
+        var steps = Math.max(1, Math.floor(T.walk / step));
+        A(bob, [{ transform: 'translateY(0)' }, { transform: 'translateY(-5%)' }, { transform: 'translateY(0)' }],
+          { duration: step / 2, delay: T.enter, iterations: steps * 2, fill: 'none' });
+        A(legL, [{ transform: 'rotate(16deg)' }, { transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }],
+          { duration: step, delay: T.enter, iterations: steps, fill: 'none' });
+        A(legR, [{ transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-16deg)' }],
+          { duration: step, delay: T.enter, iterations: steps, fill: 'none' });
+        A(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 800 * K, delay: T.enter + T.walk - 500 * K });
+
+        // grab the rope, "Ho ho ho!"
+        A(rope, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 * K, delay: T.grab });
+        A(bubble, [{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.7 }, { transform: 'scale(1)' }],
+          { duration: 500 * K, delay: T.hoho, easing: 'ease-out' });
+
+        // two tugs on the rope
+        var pullBy = Math.round(sh * 0.08);
+        [T.tug1, T.tug2].forEach(function (t) {
+          A(bob, [{ transform: 'translateY(0)' }, { transform: 'translateY(' + pullBy + 'px)' }, { transform: 'translateY(0)' }],
+            { duration: 750 * K, delay: t, easing: 'ease-in-out', fill: 'none' });
+          A(rope, [{ height: ropeH + 'px' }, { height: (ropeH + pullBy) + 'px' }, { height: ropeH + 'px' }],
+            { duration: 750 * K, delay: t, easing: 'ease-in-out', fill: 'none' });
+        });
+
+        // let go, wave, walk off to the right
+        A(rope, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 * K, delay: T.wave - 300 * K });
+        A(bubble, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 * K, delay: T.leave - 200 * K });
+        A(armR, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-20deg)' }, { transform: 'rotate(12deg)' }, { transform: 'rotate(0deg)' }],
+          { duration: 500 * K, delay: T.wave, iterations: 2, fill: 'none' });
+        A(santa, [{ transform: 'translateX(' + targetX + 'px)' }, { transform: 'translateX(' + (W + 40) + 'px)' }],
+          { duration: T.leaveDur, delay: T.leave, easing: 'ease-in' });
+        var steps2 = Math.max(1, Math.floor(T.leaveDur / step));
+        A(legL, [{ transform: 'rotate(16deg)' }, { transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }],
+          { duration: step, delay: T.leave, iterations: steps2, fill: 'none' });
+        A(legR, [{ transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-16deg)' }],
+          { duration: step, delay: T.leave, iterations: steps2, fill: 'none' });
+      }
+
+      // curtains part, gathering towards the sides like real stage drapes
+      [left, right].forEach(function (side, idx) {
+        A(side.c, [{ transform: 'translateX(0) scaleX(1)' }, { transform: 'translateX(' + (idx ? 2 : -2) + '%) scaleX(0.14)' }],
+          { duration: T.openDur, delay: T.open, easing: 'cubic-bezier(.6,0,.25,1)' });
+        A(side.tie, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: T.open + T.openDur - 200 });
+      });
+      A(hint, [{ opacity: 0.75 }, { opacity: 0 }], { duration: 300, delay: T.open });
+
+      // valance rises, the stage fades and stops catching clicks
+      A(valance, [{ transform: 'translateY(0)' }, { transform: 'translateY(-110%)' }],
+        { duration: T.fadeDur + 200, delay: T.fade - 200, easing: 'ease-in' });
+      var fadeOut = A(stage, [{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'hidden' }],
+        { duration: T.fadeDur, delay: T.fade, easing: 'ease-in' });
+      if (fadeOut) { fadeOut.onfinish = cleanup; }
+      view.setTimeout(cleanup, T.fade + T.fadeDur + 2000);
+    }
+
     return stage;
+  }
+
+  /**
+   * Morpheus' own CSS may style svg/path/rect/circle (e.g. icon fills). Stylesheet rules beat SVG
+   * presentation attributes, so copy every paint attribute into an !important inline style (CSSOM, CSP-safe).
+   */
+  function armourSvg(svg) {
+    if (!svg) { return; }
+    var props = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'opacity'];
+    svg.style.setProperty('display', 'block', 'important');
+    svg.style.setProperty('width', '100%', 'important');
+    svg.style.setProperty('height', '100%', 'important');
+    svg.style.setProperty('max-width', 'none', 'important');
+    svg.style.setProperty('max-height', 'none', 'important');
+    svg.style.setProperty('overflow', 'visible', 'important');
+    svg.style.setProperty('visibility', 'visible', 'important');
+    var all = svg.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var n = all[i];
+      for (var j = 0; j < props.length; j++) {
+        var v = n.getAttribute(props[j]);
+        if (v !== null) { n.style.setProperty(props[j], v, 'important'); }
+      }
+      n.style.setProperty('visibility', 'visible', 'important');
+      n.style.setProperty('display', 'inline', 'important');
+    }
   }
 
   // ------------------------------------------------------------------------------------------
@@ -448,6 +533,11 @@
   // ------------------------------------------------------------------------------------------
   win.SantaCurtain = {
     show: function () { return raiseCurtain(win.document, null, 'manual', true); },
+    info: function () {
+      return { url: win.location.href, consolePage: pageIsConsole, pattern: String(PATTERN), config: CFG,
+               embedsFound: win.document.querySelectorAll(EMBED_SELECTORS).length,
+               viewport: (win.innerWidth || 0) + 'x' + (win.innerHeight || 0), readyState: win.document.readyState };
+    },
     config: CFG,
     pattern: PATTERN
   };

@@ -70,6 +70,7 @@ class SantaCurtainGlobalUIProvider extends AbstractGlobalUIComponentProvider {
         Map config = [
             consolePattern: (settings.consolePattern ?: SantaConsoleCurtainPlugin.DEFAULT_CONSOLE_PATTERN).toString(),
             debug         : isOn(settings.debug, true),
+            showSeconds   : parseSeconds(settings.showSeconds),
             pluginVersion : plugin.version ?: ''
         ]
         String script = 'window.__santaCurtainConfig = ' + JsonOutput.toJson(config) + ';\n' + loadScript()
@@ -104,6 +105,15 @@ class SantaCurtainGlobalUIProvider extends AbstractGlobalUIComponentProvider {
         }
         String v = value.toString().trim().toLowerCase()
         return v in ['on', 'true', '1', 'yes']
+    }
+
+    private static int parseSeconds(Object value) {
+        try {
+            int s = Math.round(Double.parseDouble(value?.toString()?.trim() ?: '12')) as int
+            return Math.min(Math.max(s, 4), 40)
+        } catch (Exception ignored) {
+            return 12
+        }
     }
 
     private synchronized String loadScript() {

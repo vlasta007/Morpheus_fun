@@ -21,7 +21,7 @@
 <main>
   <div class="actions">
     <a href="terminal/index.html" target="_blank">Console (new tab)</a>
-    <button id="popupBtn">Console (window.open)</button>
+    <button id="popupBtn">Console (window.open, page without plugin)</button>
     <button id="embedBtn">Console (embedded)</button>
     <button id="replayBtn">Replay here</button>
   </div>
@@ -30,11 +30,11 @@
   <div id="embedHost"></div>
 </main>
 
-<script nonce="santa">window.__santaCurtainConfig = { debug: true, consolePattern: '(/terminal|/console)', pluginVersion: 'preview' };</script>
+<script nonce="santa">window.__santaCurtainConfig = { debug: true, consolePattern: '(/terminal|/console)', pluginVersion: 'preview', showSeconds: 12 };</script>
 <script nonce="santa" src="../src/main/resources/santa-curtain/santa-curtain.js"></script>
 <script nonce="santa">
   document.getElementById('popupBtn').addEventListener('click', function () {
-    window.open('terminal/index.html?popup=1', 'console_web01', 'width=900,height=600');
+    window.open('console/noplugin.html', 'console_web01', 'width=900,height=600');
   });
   document.getElementById('embedBtn').addEventListener('click', function () {
     var host = document.getElementById('embedHost');

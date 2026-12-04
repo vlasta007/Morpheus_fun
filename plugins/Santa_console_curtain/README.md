@@ -6,8 +6,10 @@ your console. Then he waves and walks off.
 
 ![demo](docs/santa-curtain-demo.gif)
 
-The show takes about 5 seconds. **Click or press any key to skip it.** Users who set *reduce motion*
-in their OS get a short fade instead.
+The show takes about 12 seconds, and you can change that in the plugin settings. It starts only when the console
+window has finished loading. The closed curtain covers the console while it loads.
+**Click or press Esc to skip it.** Typing in the console does not skip the show. Users who set *reduce
+motion* in their OS get a short fade instead.
 
 | | |
 |---|---|
@@ -15,7 +17,7 @@ in their OS get a short fade instead.
 | Provider | `GlobalUIComponentProvider` (injects a script into every Morpheus page) |
 | Plugin API | `com.morpheusdata:morpheus-plugin-api:1.2.14` (change it in `gradle.properties`) |
 | Min. appliance | Morpheus 8.0.0 |
-| Status | v0.1.0: first test build, not yet verified on a real appliance |
+| Status | v0.2.0: slower show, Santa protected against Morpheus CSS. Being tested on a real appliance. |
 
 ## How it works
 
@@ -43,6 +45,7 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
 | Enabled | on | Master switch |
 | December only | off | Only render during December (appliance clock) |
 | Console URL pattern (regex) | `(/terminal\|/console\|novnc\|guacamole\|/vnc\|/rdp\|/ssh)` | JS regex matched against the path (and query) of the page or link, to detect consoles |
+| Show duration (seconds) | 12 | How long the show lasts, 4–40 seconds |
 | Debug logging | on | Logs `[SantaCurtain]` lines to the browser devtools console |
 
 ## First test on your appliance
@@ -58,17 +61,18 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
      and tell me. Usually the fix is to adjust the *Console URL pattern* setting.
    - **No curtain, but `loaded … consolePage: false` in the console window.** The URL does not match
      the pattern. Add part of the console URL to the regex.
-5. In DevTools on any Morpheus page, run `SantaCurtain.show()` to replay the show.
+5. In DevTools on any Morpheus page, run `SantaCurtain.show()` to replay the show, or
+   `SantaCurtain.info()` to see what the plugin detects on that page.
 
 ## Build
 
 ```bash
 ./gradlew shadowJar        # Windows: gradlew.bat shadowJar
-# -> build/libs/santa-console-curtain-0.1.0-all.jar
+# -> build/libs/santa-console-curtain-0.2.0-all.jar
 ```
 
 GitHub Actions also builds the jar on every push (repo **Actions** tab → run → *Artifacts*).
-Tag `Santa_console_curtain-v0.1.0` to publish a GitHub Release with the jar attached.
+Tag `Santa_console_curtain-v0.2.0` to publish a GitHub Release with the jar attached.
 
 ## Preview without Morpheus
 
@@ -93,6 +97,17 @@ Santa_console_curtain/
 ├── preview/                                    local test harness
 └── docs/santa-curtain-demo.gif
 ```
+
+## Changelog
+
+- **0.2.0**
+  - The show is slower, about 12 s by default, and adjustable with the *Show duration* setting.
+  - The show waits until the console window is loaded, visible and has a real size. Before, Santa could be placed off-screen when a popup started at size 0.
+  - Santa's SVG colors and size are now set with `!important`, so Morpheus's icon CSS can't hide or shrink him.
+  - Only click or Esc skips the show. Typing into the console no longer does.
+  - Works with consoles inside a `<dialog>` or fullscreen element.
+  - Added `SantaCurtain.info()` and more debug logging.
+- **0.1.0**: first version.
 
 ## Ideas for later
 

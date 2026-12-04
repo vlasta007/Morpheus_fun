@@ -60,11 +60,21 @@ class SantaConsoleCurtainPlugin extends Plugin {
             helpText: 'JavaScript regular expression matched against page and link URLs to detect the console.'
         )
         this.settings << new OptionType(
+            name: 'Show duration',
+            code: 'santa-curtain-show-seconds',
+            fieldName: 'showSeconds',
+            fieldLabel: 'Show duration (seconds)',
+            displayOrder: 3,
+            inputType: OptionType.InputType.TEXT,
+            defaultValue: '12',
+            helpText: 'How long Santa takes to open the curtain, 4–40 seconds. The show waits until the console window has loaded.'
+        )
+        this.settings << new OptionType(
             name: 'Debug logging',
             code: 'santa-curtain-debug',
             fieldName: 'debug',
             fieldLabel: 'Debug logging',
-            displayOrder: 3,
+            displayOrder: 4,
             inputType: OptionType.InputType.CHECKBOX,
             defaultValue: 'on',
             helpText: 'Log [SantaCurtain] messages (page URL, detected consoles) to the browser console.'
