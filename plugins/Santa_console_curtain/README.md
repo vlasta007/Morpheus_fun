@@ -17,7 +17,7 @@ motion* in their OS get a short fade instead.
 | Provider | `GlobalUIComponentProvider` (injects a script into every Morpheus page) |
 | Plugin API | `com.morpheusdata:morpheus-plugin-api:1.2.14` (change it in `gradle.properties`) |
 | Min. appliance | Morpheus 8.0.0 |
-| Status | v0.2.0: slower show, Santa protected against Morpheus CSS. Being tested on a real appliance. |
+| Status | v0.3.0: Santa positioned inside the visible window. Being tested on a real appliance. |
 
 ## How it works
 
@@ -63,16 +63,18 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
      the pattern. Add part of the console URL to the regex.
 5. In DevTools on any Morpheus page, run `SantaCurtain.show()` to replay the show, or
    `SantaCurtain.info()` to see what the plugin detects on that page.
+6. While the show runs, the log prints `SANTA CHECK OK` or `SANTA CHECK PROBLEM` with Santa's position
+   and the element on top of him. The same data is in `SantaCurtain.lastCheck`.
 
 ## Build
 
 ```bash
 ./gradlew shadowJar        # Windows: gradlew.bat shadowJar
-# -> build/libs/santa-console-curtain-0.2.0-all.jar
+# -> build/libs/santa-console-curtain-0.3.0-all.jar
 ```
 
 GitHub Actions also builds the jar on every push (repo **Actions** tab → run → *Artifacts*).
-Tag `Santa_console_curtain-v0.2.0` to publish a GitHub Release with the jar attached.
+Tag `Santa_console_curtain-v0.3.0` to publish a GitHub Release with the jar attached.
 
 ## Preview without Morpheus
 
@@ -94,11 +96,20 @@ Santa_console_curtain/
 ├── src/main/resources/
 │   ├── renderer/hbs/santaCurtain.hbs           <script nonce="{{nonce}}">…</script>
 │   └── santa-curtain/santa-curtain.js          curtain, Santa, snow and console detection
-├── preview/                                    local test harness
+├── preview/                                    local test harness (+ stress/ regression pages)
 └── docs/santa-curtain-demo.gif
 ```
 
 ## Changelog
+
+- **0.3.0**: fixes "no Santa at all"
+  - The full-page stage now attaches to `<html>`, not `<body>`. When the page's `<body>` had a transform,
+    the stage grew to the full page height and Santa stood below the bottom of the screen.
+  - Santa, the rope, the bubble and the spotlight are placed inside the part of the stage that is visible on screen.
+  - Santa's SVG is built with `createElementNS` instead of `innerHTML`, so it also works under a
+    Trusted Types policy.
+  - Added the `SANTA CHECK` self-test log and `SantaCurtain.lastCheck`.
+  - New preview stress pages: `preview/stress/transform-console.html` and `tt-console.html`.
 
 - **0.2.0**
   - The show is slower, about 12 s by default, and adjustable with the *Show duration* setting.

@@ -127,11 +127,14 @@
     var K = seconds / 12;                       // timeline below is designed for 12 s
 
     // ---- where does the stage live? (a <dialog> / fullscreen element sits in the top layer) ----
-    var container = doc.body;
+    // Full-page stage goes on <html>: a transform/filter on <body> would turn position:fixed into
+    // "relative to the whole body" (Santa ended up far below the screen). A <dialog> or fullscreen
+    // element sits in the browser's top layer, so the stage must go inside it.
+    var container;
     if (host) {
       container = (host.closest && host.closest('dialog[open]')) || doc.fullscreenElement || doc.body;
-    } else if (doc.fullscreenElement) {
-      container = doc.fullscreenElement;
+    } else {
+      container = doc.fullscreenElement || root;
     }
 
     var stageCss = { overflow: 'hidden', zIndex: String(Z), cursor: 'pointer', pointerEvents: 'auto',
@@ -141,7 +144,8 @@
       stageCss.position = 'absolute';
     } else {
       stageCss.position = 'fixed';
-      stageCss.left = '0'; stageCss.top = '0'; stageCss.width = '100%'; stageCss.height = '100%';
+      stageCss.left = '0'; stageCss.top = '0'; stageCss.width = '100vw'; stageCss.height = '100vh';
+      stageCss.transform = 'none';
     }
     var stage = el(doc, 'div', stageCss);
     stage.setAttribute('role', 'presentation');
@@ -204,7 +208,7 @@
 
     container.appendChild(stage);
     log('curtain closed, waiting for the page to be ready', { reason: reason, url: doc.location && doc.location.href,
-      container: container === doc.body ? 'body' : container.tagName, seconds: seconds });
+      container: container.tagName, seconds: seconds });
 
     var anims = [];
     function A(node, frames, opts) {
@@ -270,14 +274,25 @@
       if (lastResort) { try { lastResort.cancel(); } catch (e) { /* ignore */ } }
       var rect = stage.getBoundingClientRect();
       var W = rect.width, H = rect.height;
+      // the part of the stage that is really visible in the window (stage coordinates)
+      var vw = view.innerWidth || root.clientWidth, vh = view.innerHeight || root.clientHeight;
+      var visTop = Math.max(0, -rect.top), visLeft = Math.max(0, -rect.left);
+      var visBottom = Math.min(H, vh - rect.top), visRight = Math.min(W, vw - rect.left);
+      if (visBottom - visTop < 100 || visRight - visLeft < 100) { visTop = 0; visLeft = 0; visBottom = H; visRight = W; }
+      var VH = visBottom - visTop, VW = visRight - visLeft;
+      if (VH !== H || VW !== W) {
+        log('stage is larger than the visible area – using the visible part', { stage: Math.round(W) + 'x' + Math.round(H),
+          visible: Math.round(VW) + 'x' + Math.round(VH), offset: Math.round(visLeft) + ',' + Math.round(visTop) });
+        valance.style.top = visTop + 'px';
+      }
 
       // size the sign to the stage
       var valH = Math.max(Math.round(H * 0.12), 46);
       sign.style.fontSize = Math.max(11, Math.round(valH * 0.22)) + 'px';
       title.style.fontSize = Math.max(10, Math.round(valH * 0.2)) + 'px';
 
-      var spot = el(doc, 'div', { position: 'absolute', left: '50%', bottom: '0', width: '60%', height: '30%',
-        transform: 'translateX(-50%)', opacity: '0', pointerEvents: 'none',
+      var spot = el(doc, 'div', { position: 'absolute', left: (visLeft + VW * 0.2) + 'px', top: (visTop + VH * 0.7) + 'px',
+        width: (VW * 0.6) + 'px', height: (VH * 0.3) + 'px', opacity: '0', pointerEvents: 'none',
         background: 'radial-gradient(ellipse at 50% 85%, rgba(255,240,180,.45), rgba(255,240,180,0) 65%)' }, stage);
 
       var snow = el(doc, 'div', { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%',
@@ -293,32 +308,35 @@
       }
 
       // Santa: as big as the stage allows
-      var sh = Math.round(Math.min(Math.max(H * 0.45, 120), 380, H * 0.8));
+      var sh = Math.round(Math.min(Math.max(VH * 0.45, 120), 380, VH * 0.8));
       var sw = Math.round(sh * 120 / 160);
-      var floor = Math.round(H * 0.03);
-      var targetX = Math.round(W / 2 - sw * 0.55);
-      var santaTop = H - floor - sh;
-      var ropeH = Math.max(0, Math.round(santaTop + sh * HAND_Y));
+      var floor = Math.round(VH * 0.03);
+      var targetX = Math.round(visLeft + VW / 2 - sw * 0.55);
+      var santaTop = Math.round(visTop + VH - floor - sh);
+      var ropeTop = visTop;
+      var ropeH = Math.max(0, Math.round(santaTop + sh * HAND_Y - ropeTop));
 
-      var rope = el(doc, 'div', { position: 'absolute', top: '0', width: Math.max(3, Math.round(sw / 40)) + 'px',
+      var rope = el(doc, 'div', { position: 'absolute', top: ropeTop + 'px', width: Math.max(3, Math.round(sw / 40)) + 'px',
         left: Math.round(targetX + sw * HAND_X - 2) + 'px', height: ropeH + 'px',
         background: 'repeating-linear-gradient(45deg, #f5c542 0 4px, #a87a06 4px 8px)', opacity: '0',
         boxShadow: '1px 0 2px rgba(0,0,0,.4)' }, stage);
 
+      var startX = Math.round(visLeft - sw - 40), exitX = Math.round(visLeft + VW + 40);
       var santa = el(doc, 'div', { position: 'absolute', left: '0', top: santaTop + 'px', width: sw + 'px', height: sh + 'px',
-        transform: 'translateX(' + (-sw - 40) + 'px)', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.35))',
+        transform: 'translateX(' + startX + 'px)', filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.35))',
         overflow: 'visible', opacity: '1', visibility: 'visible' }, stage);
       var bob = el(doc, 'div', { width: '100%', height: '100%', overflow: 'visible' }, santa);
-      bob.innerHTML = SANTA_SVG;
-      armourSvg(bob.querySelector('svg'));
+      var svg = buildSvg(doc, SANTA_SVG);       // no innerHTML: works under Trusted Types CSP
+      bob.appendChild(svg);
+      armourSvg(svg);
 
       var legL = bob.querySelector('.sc-leg-l'), legR = bob.querySelector('.sc-leg-r'), armR = bob.querySelector('.sc-arm-r');
       [[legL, '44px 120px'], [legR, '66px 120px'], [armR, '75px 80px']].forEach(function (p) {
         if (p[0]) { p[0].style.transformBox = 'view-box'; p[0].style.transformOrigin = p[1]; }
       });
 
-      var bubble = el(doc, 'div', { position: 'absolute', left: Math.max(4, Math.round(targetX - sw * 0.6)) + 'px',
-        top: Math.max(4, Math.round(santaTop - sh * 0.04)) + 'px', background: '#fff', color: '#b3001b', fontWeight: 'bold',
+      var bubble = el(doc, 'div', { position: 'absolute', left: Math.max(visLeft + 4, Math.round(targetX - sw * 0.6)) + 'px',
+        top: Math.max(visTop + 4, Math.round(santaTop - sh * 0.04)) + 'px', background: '#fff', color: '#b3001b', fontWeight: 'bold',
         fontSize: Math.max(14, Math.round(sh * 0.09)) + 'px', padding: '0.35em 0.8em', borderRadius: '1em',
         boxShadow: '0 4px 12px rgba(0,0,0,.35)', transform: 'scale(0)', transformOrigin: 'bottom right',
         whiteSpace: 'nowrap', fontFamily: 'Georgia, "Times New Roman", serif' }, stage);
@@ -336,7 +354,7 @@
 
       if (!reduceMotion) {
         // walk in
-        A(santa, [{ transform: 'translateX(' + (-sw - 40) + 'px)' }, { transform: 'translateX(' + targetX + 'px)' }],
+        A(santa, [{ transform: 'translateX(' + startX + 'px)' }, { transform: 'translateX(' + targetX + 'px)' }],
           { duration: T.walk, delay: T.enter, easing: 'cubic-bezier(.3,.7,.4,1)' });
         var step = 520 * K;
         var steps = Math.max(1, Math.floor(T.walk / step));
@@ -367,7 +385,7 @@
         A(bubble, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 * K, delay: T.leave - 200 * K });
         A(armR, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-20deg)' }, { transform: 'rotate(12deg)' }, { transform: 'rotate(0deg)' }],
           { duration: 500 * K, delay: T.wave, iterations: 2, fill: 'none' });
-        A(santa, [{ transform: 'translateX(' + targetX + 'px)' }, { transform: 'translateX(' + (W + 40) + 'px)' }],
+        A(santa, [{ transform: 'translateX(' + targetX + 'px)' }, { transform: 'translateX(' + exitX + 'px)' }],
           { duration: T.leaveDur, delay: T.leave, easing: 'ease-in' });
         var steps2 = Math.max(1, Math.floor(T.leaveDur / step));
         A(legL, [{ transform: 'rotate(16deg)' }, { transform: 'rotate(-16deg)' }, { transform: 'rotate(16deg)' }],
@@ -391,9 +409,49 @@
         { duration: T.fadeDur, delay: T.fade, easing: 'ease-in' });
       if (fadeOut) { fadeOut.onfinish = cleanup; }
       view.setTimeout(cleanup, T.fade + T.fadeDur + 2000);
+
+      // self-check: is Santa really on screen and on top?
+      view.setTimeout(function () {
+        if (done) { return; }
+        try {
+          var r = santa.getBoundingClientRect(), sr = svg.getBoundingClientRect();
+          var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+          var hit = doc.elementFromPoint(cx, cy);
+          var cs = view.getComputedStyle(santa);
+          var check = {
+            onScreen: r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw,
+            onTop: !!(hit && (hit === santa || santa.contains(hit))),
+            santaRect: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','),
+            svgRect: [Math.round(sr.width), Math.round(sr.height)].join('x'),
+            viewport: vw + 'x' + vh,
+            hitElement: hit ? (hit.tagName + (hit.id ? '#' + hit.id : '') + (typeof hit.className === 'string' && hit.className ? '.' + hit.className.split(' ').join('.') : '')) : null,
+            display: cs.display, visibility: cs.visibility, opacity: cs.opacity
+          };
+          win.SantaCurtain.lastCheck = check;
+          log('SANTA CHECK', check.onScreen && check.onTop ? 'OK' : 'PROBLEM', check);
+        } catch (e) { log('santa check failed', e && e.message); }
+      }, T.hoho + 200);
     }
 
     return stage;
+  }
+
+  /** Build SVG nodes from the simple markup string above with createElementNS (Trusted-Types safe). */
+  function buildSvg(doc, markup) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var tagRe = /<(\/?)([a-zA-Z]+)([^>]*?)(\/?)>/g, attrRe = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)="([^"]*)"/g;
+    var rootNode = null, stack = [], m, am;
+    while ((m = tagRe.exec(markup)) !== null) {
+      if (m[1]) { stack.pop(); continue; }
+      var node = doc.createElementNS(NS, m[2]);
+      attrRe.lastIndex = 0;
+      while ((am = attrRe.exec(m[3])) !== null) {
+        if (am[1] !== 'xmlns') { node.setAttribute(am[1], am[2]); }
+      }
+      if (stack.length) { stack[stack.length - 1].appendChild(node); } else { rootNode = node; }
+      if (!m[4]) { stack.push(node); }
+    }
+    return rootNode;
   }
 
   /**
