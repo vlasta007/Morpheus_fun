@@ -71,6 +71,7 @@ class SantaCurtainGlobalUIProvider extends AbstractGlobalUIComponentProvider {
             consolePattern: (settings.consolePattern ?: SantaConsoleCurtainPlugin.DEFAULT_CONSOLE_PATTERN).toString(),
             debug         : isOn(settings.debug, true),
             showSeconds   : parseSeconds(settings.showSeconds),
+            santaPercent  : parsePercent(settings.santaPercent),
             fullMotion    : isOn(settings.fullMotion, false),
             pluginVersion : plugin.version ?: ''
         ]
@@ -114,6 +115,15 @@ class SantaCurtainGlobalUIProvider extends AbstractGlobalUIComponentProvider {
             return Math.min(Math.max(s, 4), 40)
         } catch (Exception ignored) {
             return 12
+        }
+    }
+
+    private static int parsePercent(Object value) {
+        try {
+            int p = Math.round(Double.parseDouble(value?.toString()?.replace('%', '')?.trim() ?: '28')) as int
+            return Math.min(Math.max(p, 10), 70)
+        } catch (Exception ignored) {
+            return 28
         }
     }
 

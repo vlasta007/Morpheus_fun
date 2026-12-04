@@ -70,11 +70,21 @@ class SantaConsoleCurtainPlugin extends Plugin {
             helpText: 'How long Santa takes to open the curtain, 4–40 seconds. The show waits until the console window has loaded.'
         )
         this.settings << new OptionType(
+            name: 'Santa size',
+            code: 'santa-curtain-santa-percent',
+            fieldName: 'santaPercent',
+            fieldLabel: 'Santa size (% of console height)',
+            displayOrder: 4,
+            inputType: OptionType.InputType.TEXT,
+            defaultValue: '28',
+            helpText: 'Santa height as a percentage of the console area height, 10–70. Default 28.'
+        )
+        this.settings << new OptionType(
             name: 'Full animation with reduced motion',
             code: 'santa-curtain-full-motion',
             fieldName: 'fullMotion',
             fieldLabel: 'Full animation even when the OS asks for reduced motion',
-            displayOrder: 4,
+            displayOrder: 5,
             inputType: OptionType.InputType.CHECKBOX,
             defaultValue: 'off',
             helpText: 'Browsers on Windows with animations turned off, or in Remote Desktop / Chrome Remote Desktop, ask for reduced motion. By default Santa then fades in and out instead of walking, with no snow. Turn this on to always show the walking Santa.'
@@ -84,7 +94,7 @@ class SantaConsoleCurtainPlugin extends Plugin {
             code: 'santa-curtain-debug',
             fieldName: 'debug',
             fieldLabel: 'Debug logging',
-            displayOrder: 5,
+            displayOrder: 6,
             inputType: OptionType.InputType.CHECKBOX,
             defaultValue: 'on',
             helpText: 'Log [SantaCurtain] messages (page URL, detected consoles) to the browser console.'

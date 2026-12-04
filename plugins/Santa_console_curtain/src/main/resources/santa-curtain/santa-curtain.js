@@ -319,7 +319,9 @@
       }
 
       // Santa: as big as the stage allows
-      var sh = Math.round(Math.min(Math.max(VH * 0.45, 120), 380, VH * 0.8));
+      // Santa height = "Santa size" setting (% of the visible stage height), default 28 %
+      var pct = Math.min(Math.max(Number(CFG.santaPercent) || 28, 10), 70) / 100;
+      var sh = Math.round(Math.min(Math.max(VH * pct, 70), 420, VH * 0.8));
       var sw = Math.round(sh * 120 / 160);
       var floor = Math.round(VH * 0.03);
       var targetX = Math.round(visLeft + VW / 2 - sw * 0.55);

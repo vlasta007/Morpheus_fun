@@ -21,7 +21,7 @@ center stage and holds the rope while the curtain opens, with no walking and no 
 | Provider | `GlobalUIComponentProvider` (injects a script into every Morpheus page) |
 | Plugin API | `com.morpheusdata:morpheus-plugin-api:1.2.14` (change it in `gradle.properties`) |
 | Min. appliance | Morpheus 8.0.0 |
-| Status | v0.4.0: Santa also shows when the OS asks for reduced motion. Being tested on a real appliance. |
+| Status | v0.5.0: ✅ works on a real appliance (Console tab); Santa size is configurable |
 
 ## How it works
 
@@ -50,6 +50,7 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
 | December only | off | Only render during December (appliance clock) |
 | Console URL pattern (regex) | `(/terminal\|/console\|novnc\|guacamole\|/vnc\|/rdp\|/ssh)` | JS regex matched against the path (and query) of the page or link, to detect consoles |
 | Show duration (seconds) | 12 | How long the show lasts, 4–40 seconds |
+| Santa size (% of console height) | 28 | Santa's height relative to the console area, 10–70 |
 | Full animation even when the OS asks for reduced motion | off | On: always show the walking Santa and snow |
 | Debug logging | on | Logs `[SantaCurtain]` lines to the browser devtools console |
 
@@ -75,11 +76,11 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
 
 ```bash
 ./gradlew shadowJar        # Windows: gradlew.bat shadowJar
-# -> build/libs/santa-console-curtain-0.4.0-all.jar
+# -> build/libs/santa-console-curtain-0.5.0-all.jar
 ```
 
 GitHub Actions also builds the jar on every push (repo **Actions** tab → run → *Artifacts*).
-Tag `Santa_console_curtain-v0.4.0` to publish a GitHub Release with the jar attached.
+Tag `Santa_console_curtain-v0.5.0` to publish a GitHub Release with the jar attached.
 
 ## Preview without Morpheus
 
@@ -106,6 +107,11 @@ Santa_console_curtain/
 ```
 
 ## Changelog
+
+- **0.5.0**
+  - Santa is smaller by default: 28 % of the console height, down from 45 %.
+  - New setting: *Santa size (% of console height)*, from 10 to 70.
+  - Confirmed working on a real appliance (Console tab, Chrome Remote Desktop).
 
 - **0.4.0**: fixes "No Santa" in Remote Desktop sessions
   - With OS *reduced motion* on, 0.3.0 skipped the walk-in, so Santa stayed off-stage. It also shortened
