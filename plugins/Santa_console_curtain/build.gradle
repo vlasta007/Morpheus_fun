@@ -1,0 +1,50 @@
+plugins {
+    id 'groovy'
+    id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+group = 'com.morpheusfun'
+version = project.findProperty('pluginVersion') ?: '0.1.0'
+
+java {
+    // Morpheus runs plugins on Java 11+ ; compile for 11 so the jar loads on 8.0.x and newer
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Provided by the Morpheus appliance at runtime – never bundle these into the jar
+    compileOnly "com.morpheusdata:morpheus-plugin-api:${morpheusApiVersion}"
+    compileOnly "org.codehaus.groovy:groovy:${groovyVersion}"
+    compileOnly "org.codehaus.groovy:groovy-json:${groovyVersion}"
+}
+
+jar {
+    manifest {
+        attributes(
+            'Plugin-Class'                  : 'com.morpheusfun.santacurtain.SantaConsoleCurtainPlugin',
+            'Plugin-Version'                : project.version,
+            'Morpheus-Name'                 : 'Santa Console Curtain',
+            'Morpheus-Organization'         : 'Morpheus_fun',
+            'Morpheus-Code'                 : 'santa-console-curtain',
+            'Morpheus-Description'          : 'Hides the VM console behind a theater curtain that Santa pulls open. Ho ho ho!',
+            'Morpheus-Labels'               : 'Plugin, UI, Fun, Christmas',
+            'Morpheus-Repo'                 : 'https://github.com/vlasta007/Morpheus_fun',
+            'Morpheus-Min-Appliance-Version': '8.0.0'
+        )
+    }
+}
+
+shadowJar {
+    archiveBaseName.set('santa-console-curtain')
+    archiveClassifier.set('all')
+    manifest.inheritFrom(jar.manifest)
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('shadowJar')
+}

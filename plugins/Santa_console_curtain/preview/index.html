@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Strict CSP like Morpheus: only nonce'd scripts/styles. Proves the plugin needs no inline style="" attributes. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'nonce-santa'; style-src 'self' 'nonce-santa'; img-src 'self' data:">
+  <title>Morpheus (fake) – Instance web-01</title>
+  <style nonce="santa">
+    body { margin: 0; font-family: Arial, sans-serif; background: #f2f4f7; color: #222; }
+    header { background: #1c2b39; color: #fff; padding: 14px 20px; font-weight: bold; }
+    main { padding: 20px; }
+    .actions a, .actions button { display: inline-block; margin-right: 8px; padding: 8px 14px; background: #01a982;
+      color: #fff; border: 0; border-radius: 4px; text-decoration: none; cursor: pointer; font-size: 14px; }
+    #embedHost { margin-top: 20px; }
+    .xterm { width: 720px; height: 380px; background: #111; color: #3f3; font-family: monospace; padding: 12px; box-sizing: border-box; }
+    p.note { color: #666; font-size: 13px; }
+  </style>
+</head>
+<body>
+<header>Morpheus (fake preview) · Instances › web-01</header>
+<main>
+  <div class="actions">
+    <a href="terminal/index.html" target="_blank">Console (new tab)</a>
+    <button id="popupBtn">Console (window.open)</button>
+    <button id="embedBtn">Console (embedded)</button>
+    <button id="replayBtn">Replay here</button>
+  </div>
+  <p class="note">Preview harness for the Santa Console Curtain plugin. Serve this folder's parent over HTTP, e.g.
+    <code>python3 -m http.server</code> in <code>plugins/Santa_console_curtain</code>, then open <code>/preview/</code>.</p>
+  <div id="embedHost"></div>
+</main>
+
+<script nonce="santa">window.__santaCurtainConfig = { debug: true, consolePattern: '(/terminal|/console)', pluginVersion: 'preview' };</script>
+<script nonce="santa" src="../src/main/resources/santa-curtain/santa-curtain.js"></script>
+<script nonce="santa">
+  document.getElementById('popupBtn').addEventListener('click', function () {
+    window.open('terminal/index.html?popup=1', 'console_web01', 'width=900,height=600');
+  });
+  document.getElementById('embedBtn').addEventListener('click', function () {
+    var host = document.getElementById('embedHost');
+    host.innerHTML = '';
+    var t = document.createElement('div');
+    t.className = 'xterm';
+    t.textContent = 'root@web-01:~# uptime\n 17:24:01 up 42 days, load average: 0.00, 0.01, 0.05\nroot@web-01:~# _';
+    host.appendChild(t);
+  });
+  document.getElementById('replayBtn').addEventListener('click', function () { window.SantaCurtain.show(); });
+</script>
+</body>
+</html>
