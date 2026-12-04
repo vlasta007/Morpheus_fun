@@ -71,6 +71,7 @@ class SantaCurtainGlobalUIProvider extends AbstractGlobalUIComponentProvider {
             consolePattern: (settings.consolePattern ?: SantaConsoleCurtainPlugin.DEFAULT_CONSOLE_PATTERN).toString(),
             debug         : isOn(settings.debug, true),
             showSeconds   : parseSeconds(settings.showSeconds),
+            fullMotion    : isOn(settings.fullMotion, false),
             pluginVersion : plugin.version ?: ''
         ]
         String script = 'window.__santaCurtainConfig = ' + JsonOutput.toJson(config) + ';\n' + loadScript()

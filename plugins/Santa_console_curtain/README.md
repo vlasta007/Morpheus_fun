@@ -8,8 +8,12 @@ your console. Then he waves and walks off.
 
 The show takes about 12 seconds, and you can change that in the plugin settings. It starts only when the console
 window has finished loading. The closed curtain covers the console while it loads.
-**Click or press Esc to skip it.** Typing in the console does not skip the show. Users who set *reduce
-motion* in their OS get a short fade instead.
+**Click or press Esc to skip it.** Typing in the console does not skip the show.
+
+**Reduced motion:** browsers report "reduced motion" when Windows animations are off, which is common in
+Remote Desktop and Chrome Remote Desktop sessions. Those users get a **calm show**: Santa fades in at
+center stage and holds the rope while the curtain opens, with no walking and no snow. Turn on the
+*Full animation even when the OS asks for reduced motion* setting to always get the walking Santa.
 
 | | |
 |---|---|
@@ -17,7 +21,7 @@ motion* in their OS get a short fade instead.
 | Provider | `GlobalUIComponentProvider` (injects a script into every Morpheus page) |
 | Plugin API | `com.morpheusdata:morpheus-plugin-api:1.2.14` (change it in `gradle.properties`) |
 | Min. appliance | Morpheus 8.0.0 |
-| Status | v0.3.0: Santa positioned inside the visible window. Being tested on a real appliance. |
+| Status | v0.4.0: Santa also shows when the OS asks for reduced motion. Being tested on a real appliance. |
 
 ## How it works
 
@@ -46,6 +50,7 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
 | December only | off | Only render during December (appliance clock) |
 | Console URL pattern (regex) | `(/terminal\|/console\|novnc\|guacamole\|/vnc\|/rdp\|/ssh)` | JS regex matched against the path (and query) of the page or link, to detect consoles |
 | Show duration (seconds) | 12 | How long the show lasts, 4–40 seconds |
+| Full animation even when the OS asks for reduced motion | off | On: always show the walking Santa and snow |
 | Debug logging | on | Logs `[SantaCurtain]` lines to the browser devtools console |
 
 ## First test on your appliance
@@ -70,11 +75,11 @@ Go to **Administration → Integrations → Plugins → Santa Console Curtain �
 
 ```bash
 ./gradlew shadowJar        # Windows: gradlew.bat shadowJar
-# -> build/libs/santa-console-curtain-0.3.0-all.jar
+# -> build/libs/santa-console-curtain-0.4.0-all.jar
 ```
 
 GitHub Actions also builds the jar on every push (repo **Actions** tab → run → *Artifacts*).
-Tag `Santa_console_curtain-v0.3.0` to publish a GitHub Release with the jar attached.
+Tag `Santa_console_curtain-v0.4.0` to publish a GitHub Release with the jar attached.
 
 ## Preview without Morpheus
 
@@ -101,6 +106,14 @@ Santa_console_curtain/
 ```
 
 ## Changelog
+
+- **0.4.0**: fixes "No Santa" in Remote Desktop sessions
+  - With OS *reduced motion* on, 0.3.0 skipped the walk-in, so Santa stayed off-stage. It also shortened
+    the show to about 2 s. Now those users get the calm show, with Santa visible, at the configured duration.
+  - New setting: *Full animation even when the OS asks for reduced motion*.
+  - In embedded mode, the curtain follows the Console tab when Morpheus shifts the page layout. If the
+    console widget is removed, the curtain closes.
+  - `show starts` log and `SantaCurtain.info()` now report `osReducedMotion`.
 
 - **0.3.0**: fixes "no Santa at all"
   - The full-page stage now attaches to `<html>`, not `<body>`. When the page's `<body>` had a transform,

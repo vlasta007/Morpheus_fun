@@ -122,7 +122,11 @@
     if (markEl.dataset) { markEl.dataset[MARK] = 'shown'; }
 
     var view = doc.defaultView || win;
-    var reduceMotion = !!(view.matchMedia && view.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // OS "reduce motion" (often on in RDP / Chrome Remote Desktop / Windows with animations off):
+    // a calm show – Santa fades in and out instead of walking, no snow. "fullMotion" setting overrides.
+    var osReducedMotion = !!(view.matchMedia && view.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    var calm = osReducedMotion && !CFG.fullMotion;
+    if (calm) { log('OS asks for reduced motion -> calm show (enable "Full animation" in plugin settings to override)'); }
     var seconds = Math.min(Math.max(Number(CFG.showSeconds) || 12, 4), 40);
     var K = seconds / 12;                       // timeline below is designed for 12 s
 
@@ -250,6 +254,13 @@
     doc.addEventListener('keydown', onKey, true);
     if (lastResort) { lastResort.onfinish = cleanup; }
     view.setTimeout(cleanup, 32000);
+    if (host) {
+      var follow = view.setInterval(function () {
+        if (done || !stage.parentNode) { view.clearInterval(follow); return; }
+        if (!host.isConnected) { log('console widget left the page'); skip(); view.clearInterval(follow); return; }
+        placeOverHost();
+      }, 120);
+    }
 
     // ---- wait until the page is loaded, visible and actually has a size -------------------------
     var waitedSince = Date.now();
@@ -297,7 +308,7 @@
 
       var snow = el(doc, 'div', { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%',
         pointerEvents: 'none' }, stage);
-      var flakes = reduceMotion ? 0 : Math.min(48, Math.round(W / 30));
+      var flakes = calm ? 0 : Math.min(48, Math.round(W / 30));
       for (var i = 0; i < flakes; i++) {
         var s = rnd(3, 8);
         var f = el(doc, 'div', { position: 'absolute', top: '0', left: rnd(0, 100) + '%', width: s + 'px', height: s + 'px',
@@ -342,7 +353,8 @@
         whiteSpace: 'nowrap', fontFamily: 'Georgia, "Times New Roman", serif' }, stage);
       bubble.textContent = 'Ho ho ho! 🎄';
 
-      log('show starts', { stage: Math.round(W) + 'x' + Math.round(H), santa: sw + 'x' + sh, santaX: targetX, santaTop: santaTop });
+      log('show starts', { stage: Math.round(W) + 'x' + Math.round(H), santa: sw + 'x' + sh, santaX: targetX, santaTop: santaTop,
+        osReducedMotion: osReducedMotion, mode: calm ? 'calm (OS reduced motion)' : 'full' });
 
       // timeline in ms for a 12 s show; everything is scaled by K
       var T = {
@@ -350,9 +362,21 @@
         wave: 9000, leave: 10000, leaveDur: 1600, fade: 11300, fadeDur: 700
       };
       for (var k in T) { if (Object.prototype.hasOwnProperty.call(T, k)) { T[k] = Math.round(T[k] * K); } }
-      if (reduceMotion) { T = { open: 400, openDur: 800, fade: 1500, fadeDur: 500 }; }
 
-      if (!reduceMotion) {
+      if (calm) {
+        // Santa is already standing centre stage; he fades in, holds the rope, fades out.
+        santa.style.transform = 'translateX(' + targetX + 'px)';
+        santa.style.opacity = '0';
+        bubble.style.transform = 'scale(1)';
+        bubble.style.opacity = '0';
+        A(santa, [{ opacity: 0 }, { opacity: 1 }], { duration: 900 * K, delay: T.enter });
+        A(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: 900 * K, delay: T.enter });
+        A(rope, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 * K, delay: T.grab });
+        A(bubble, [{ opacity: 0 }, { opacity: 1 }], { duration: 400 * K, delay: T.hoho });
+        A(rope, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 * K, delay: T.wave - 300 * K });
+        A(bubble, [{ opacity: 1 }, { opacity: 0 }], { duration: 400 * K, delay: T.leave - 200 * K });
+        A(santa, [{ opacity: 1 }, { opacity: 0 }], { duration: T.leaveDur, delay: T.leave });
+      } else {
         // walk in
         A(santa, [{ transform: 'translateX(' + startX + 'px)' }, { transform: 'translateX(' + targetX + 'px)' }],
           { duration: T.walk, delay: T.enter, easing: 'cubic-bezier(.3,.7,.4,1)' });
